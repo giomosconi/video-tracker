@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#fff;--bg2:#f5f5f4;--bg3:#eeede8;
+  --text:#1a1a1a;--text2:#666;--text3:#aaa;
+  --border:rgba(0,0,0,0.1);--border2:rgba(0,0,0,0.2);
+  --radius:8px;--radius-lg:12px;
+  --blue:#378ADD;--green:#1D9E75;--red:#E24B4A;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#1c1c1c;--bg2:#252525;--bg3:#2e2e2e;
+    --text:#f0f0f0;--text2:#aaa;--text3:#666;
+    --border:rgba(255,255,255,0.1);--border2:rgba(255,255,255,0.2);
+  }
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg3);color:var(--text);min-height:100vh;}
+.home{max-width:480px;margin:0 auto;padding:16px;}
+.home-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-top:8px;}
+.home-header h1{font-size:18px;font-weight:500;}
+.btn-new{padding:8px 14px;font-size:13px;font-weight:500;background:var(--text);color:var(--bg);border:none;border-radius:var(--radius);cursor:pointer;}
+.btn-new:hover{opacity:0.85;}
+.client-card{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:10px;cursor:pointer;display:flex;align-items:center;gap:12px;}
+.client-card:hover{border-color:var(--border2);}
+.cdot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.cinfo{flex:1;min-width:0;}
+.cname{font-size:15px;font-weight:500;margin-bottom:2px;}
+.cstats{font-size:12px;color:var(--text2);}
+.carrow{font-size:18px;color:var(--text3);}
+.cdel{background:none;border:none;font-size:15px;color:var(--text3);cursor:pointer;padding:4px;margin-left:4px;}
+.cdel:hover{color:var(--red);}
+.empty-home{text-align:center;padding:3rem 1rem;color:var(--text2);font-size:14px;line-height:1.6;}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:100;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--bg);border-radius:var(--radius-lg);padding:20px;width:90%;max-width:340px;}
+.modal h2{font-size:15px;font-weight:500;margin-bottom:16px;}
+.mfield{margin-bottom:12px;}
+.mfield label{font-size:11px;color:var(--text2);display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.04em;}
+.mfield input{width:100%;padding:10px 12px;font-size:14px;border:0.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);outline:none;}
+.mfield input:focus{border-color:var(--blue);}
+.color-row{display:flex;gap:8px;flex-wrap:wrap;}
+.cswatch{width:28px;height:28px;border-radius:50%;cursor:pointer;border:2px solid transparent;}
+.cswatch.sel{border-color:var(--text);}
+.mactions{display:flex;gap:8px;margin-top:16px;}
+.btn-cancel{flex:1;padding:10px;font-size:13px;background:none;border:0.5px solid var(--border2);border-radius:var(--radius);cursor:pointer;color:var(--text);}
+.btn-ok{flex:2;padding:10px;font-size:13px;font-weight:500;background:var(--text);color:var(--bg);border:none;border-radius:var(--radius);cursor:pointer;}
+.btn-ok:hover{opacity:0.85;}
+.client-section{display:none;max-width:480px;margin:0 auto;}
+.client-section.active{display:block;}
+.topbar{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--bg);border-bottom:0.5px solid var(--border);position:sticky;top:0;z-index:10;}
+.btn-back{background:none;border:none;font-size:22px;cursor:pointer;color:var(--text);padding:0 4px;line-height:1;}
+.topbar-name{font-size:15px;font-weight:500;flex:1;}
+.sdot{width:7px;height:7px;border-radius:50%;background:var(--green);}
+.nav{display:flex;border-bottom:0.5px solid var(--border);background:var(--bg);}
+.nav-btn{flex:1;padding:11px 4px;font-size:13px;font-weight:500;background:none;border:none;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;}
+.nav-btn.active{color:var(--text);border-bottom-color:var(--text);}
+.screen{display:none;padding:14px;}
+.screen.active{display:block;}
+.field{margin-bottom:10px;}
+.field label{font-size:11px;color:var(--text2);display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.04em;}
+.field input,.field select{width:100%;padding:10px 12px;font-size:14px;border:0.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);outline:none;}
+.field input:focus,.field select:focus{border-color:var(--blue);}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.sec-title{font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;margin:16px 0 8px;}
+.btn-primary{width:100%;padding:13px;font-size:14px;font-weight:500;cursor:pointer;background:var(--text);color:var(--bg);border:none;border-radius:var(--radius);margin-top:6px;}
+.btn-primary:hover{opacity:0.85;}
+.btn-primary:disabled{opacity:0.4;cursor:not-allowed;}
+.mcard{background:var(--bg2);border-radius:var(--radius);padding:12px;text-align:center;}
+.mcard .ml{font-size:11px;color:var(--text2);margin-bottom:4px;}
+.mcard .mv{font-size:20px;font-weight:500;}
+.mcard .ms{font-size:10px;color:var(--text3);margin-top:2px;}
+.vcard{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:12px;margin-bottom:8px;}
+.vcard-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
+.vcard-title{font-size:13px;font-weight:500;flex:1;margin-right:8px;}
+.pbadge{font-size:10px;padding:2px 7px;border-radius:20px;font-weight:500;white-space:nowrap;}
+.ig{background:#fce4ec;color:#880e4f;}
+.tk{background:#e0f2f1;color:#004d40;}
+.yt{background:#ffebee;color:#b71c1c;}
+.fb{background:#e3f2fd;color:#0d47a1;}
+.vmeta-row{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;}
+.vmeta{font-size:11px;color:var(--text2);}
+.vcard-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;}
+.vstat .vsl{font-size:10px;color:var(--text2);}
+.vstat .vsv{font-size:13px;font-weight:500;}
+.score-pill{font-size:10px;padding:2px 8px;border-radius:20px;font-weight:500;}
+.sg{background:#e8f5e9;color:#1b5e20;}
+.sm{background:#fff8e1;color:#f57f17;}
+.sb{background:#ffebee;color:#b71c1c;}
+.del-btn{background:none;border:none;font-size:16px;color:var(--text3);cursor:pointer;padding:0 2px;}
+.del-btn:hover{color:var(--red);}
+.ins-card{background:var(--bg2);border-radius:var(--radius);padding:12px;margin-bottom:8px;border-left:2px solid var(--border2);}
+.ins-title{font-size:12px;font-weight:500;margin-bottom:4px;}
+.ins-text{font-size:12px;color:var(--text2);line-height:1.5;}
+.empty{text-align:center;padding:2.5rem 1rem;color:var(--text2);font-size:13px;}
+.chart-wrap{position:relative;width:100%;margin-bottom:1rem;}
+.filter-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+.fbtn{font-size:11px;padding:5px 10px;border:0.5px solid var(--border2);border-radius:20px;background:none;cursor:pointer;color:var(--text2);}
+.fbtn.active{background:var(--text);color:var(--bg);border-color:var(--text);}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:var(--radius);font-size:13px;opacity:0;transition:opacity 0.3s;pointer-events:none;z-index:999;white-space:nowrap;}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home-view" class="home">
+  <div class="home-header">
+    <h1>Clienti</h1>
+    <button class="btn-new" onclick="openNewClient()">+ Nuovo cliente</button>
+  </div>
+  <div id="clienti-list"><div class="empty-home">Nessun cliente ancora.<br>Creane uno per iniziare.</div></div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <h2 id="modal-title">Nuovo cliente</h2>
+    <div class="mfield"><label>Nome cliente</label><input id="m-nome" placeholder="es. Azienda Rossi" /></div>
+    <div class="mfield"><label>Colore</label><div class="color-row" id="color-row"></div></div>
+    <div class="mactions">
+      <button class="btn-cancel" onclick="closeModal()">Annulla</button>
+      <button class="btn-ok" onclick="saveClient()">Salva</button>
+    </div>
+  </div>
+</div>
+
+<!-- SEZIONE CLIENTE -->
+<div id="client-view" class="client-section">
+  <div class="topbar">
+    <button class="btn-back" onclick="goHome()">‹</button>
+    <span class="topbar-name" id="cv-name"></span>
+    <div class="sdot"></div>
+  </div>
+  <div class="nav">
+    <button class="nav-btn active" onclick="goTab('aggiungi')">+ Aggiungi</button>
+    <button class="nav-btn" onclick="goTab('dashboard')">Dashboard</button>
+    <button class="nav-btn" onclick="goTab('analisi')">Analisi</button>
+  </div>
+  <div id="t-aggiungi" class="screen active">
+    <div class="field"><label>Titolo video</label><input id="f-titolo" placeholder="es. Reel primavera 2025" /></div>
+    <div class="row2">
+      <div class="field"><label>Piattaforma</label>
+        <select id="f-pf"><option value="ig">Instagram</option><option value="tk">TikTok</option><option value="yt">YouTube</option><option value="fb">Facebook</option></select>
+      </div>
+      <div class="field"><label>Data</label><input id="f-data" type="date" /></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Orario pub.</label><input id="f-ora" placeholder="18:30" /></div>
+      <div class="field"><label>Tema</label><input id="f-tema" placeholder="tutorial, lifestyle..." /></div>
+    </div>
+    <div class="sec-title">Metriche</div>
+    <div class="row2">
+      <div class="field"><label>Reach</label><input id="f-reach" type="number" placeholder="4500" /></div>
+      <div class="field"><label>Watch % medio</label><input id="f-watch" type="number" placeholder="62" /></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Saves</label><input id="f-saves" type="number" placeholder="120" /></div>
+      <div class="field"><label>Shares</label><input id="f-shares" type="number" placeholder="45" /></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Commenti</label><input id="f-comm" type="number" placeholder="30" /></div>
+      <div class="field"><label>Nuovi follower</label><input id="f-foll" type="number" placeholder="12" /></div>
+    </div>
+    <button class="btn-primary" id="btn-add" onclick="addVideo()">Aggiungi video</button>
+  </div>
+  <div id="t-dashboard" class="screen">
+    <div class="filter-row">
+      <button class="fbtn active" onclick="setF('tutti',this)">Tutti</button>
+      <button class="fbtn" onclick="setF('ig',this)">IG</button>
+      <button class="fbtn" onclick="setF('tk',this)">TK</button>
+      <button class="fbtn" onclick="setF('yt',this)">YT</button>
+      <button class="fbtn" onclick="setF('fb',this)">FB</button>
+    </div>
+    <div class="row2" id="mcards" style="gap:8px;margin-bottom:8px;"></div>
+    <div class="row2" id="mcards2" style="gap:8px;margin-bottom:14px;"></div>
+    <div class="sec-title">Reach per video</div>
+    <div class="chart-wrap"><div style="height:160px;"><canvas id="ch-reach" role="img" aria-label="Reach per video">Reach dei video</canvas></div></div>
+    <div class="sec-title">Watch% per video</div>
+    <div class="chart-wrap"><div style="height:160px;"><canvas id="ch-watch" role="img" aria-label="Watch% per video">Watch percentage</canvas></div></div>
+    <div class="sec-title">Video</div>
+    <div id="vlist"></div>
+    <div id="empty-d" class="empty" style="display:none;">Nessun video ancora.</div>
+  </div>
+  <div id="t-analisi" class="screen">
+    <div id="ins-list"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL='https://fslmhxvyveckatnsbwva.supabase.co';
+const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZzbG1oeHZ5dmVja2F0bnNid3ZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY3ODA1NTQsImV4cCI6MjA5MjM1NjU1NH0.ZhNIMuMVtoVCZOHr-kqpozMabfm9Nm_YohVjRZ3kp7U';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const COLORS=['#378ADD','#1D9E75','#D85A30','#D4537E','#7F77DD','#BA7517','#639922','#5F5E5A'];
+let clienti=[],vids=[],currentClient=null,filt='tutti',chR=null,chW=null,selColor=COLORS[0];
+const pn={ig:'Instagram',tk:'TikTok',yt:'YouTube',fb:'Facebook'};
+
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+
+async function loadClienti(){
+  const {data}=await sb.from('clienti').select('*').order('created_at');
+  clienti=data||[];renderHome();
+}
+
+async function loadVideos(cid){
+  const {data}=await sb.from('videos').select('*').eq('cliente_id',cid).order('created_at',{ascending:false});
+  vids=data||[];
+}
+
+function renderHome(){
+  const el=document.getElementById('clienti-list');
+  if(!clienti.length){el.innerHTML='<div class="empty-home">Nessun cliente ancora.<br>Creane uno per iniziare.</div>';return;}
+  el.innerHTML=clienti.map(c=>`
+    <div class="client-card" onclick="openClient(${c.id})">
+      <div class="cdot" style="background:${c.colore}"></div>
+      <div class="cinfo">
+        <div class="cname">${c.nome}</div>
+        <div class="cstats" id="cs-${c.id}">...</div>
+      </div>
+      <span class="carrow">›</span>
+      <button class="cdel" onclick="event.stopPropagation();delClient(${c.id})">✕</button>
+    </div>`).join('');
+  clienti.forEach(c=>loadClientStats(c.id));
+}
+
+async function loadClientStats(id){
+  const {data}=await sb.from('videos').select('id,reach').eq('cliente_id',id);
+  const el=document.getElementById('cs-'+id);if(!el)return;
+  if(!data||!data.length){el.textContent='Nessun video';return;}
+  const tot=data.reduce((s,v)=>s+v.reach,0);
+  el.textContent=`${data.length} video · ${tot.toLocaleString('it-IT')} reach`;
+}
+
+function openNewClient(){
+  document.getElementById('modal-title').textContent='Nuovo cliente';
+  document.getElementById('m-nome').value='';
+  selColor=COLORS[0];renderColorPicker();
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('m-nome').focus(),100);
+}
+
+function closeModal(){document.getElementById('modal-overlay').classList.remove('open');}
+
+function renderColorPicker(){
+  document.getElementById('color-row').innerHTML=COLORS.map(c=>
+    `<div class="cswatch${c===selColor?' sel':''}" style="background:${c}" onclick="pickColor('${c}')"></div>`
+  ).join('');
+}
+
+function pickColor(c){selColor=c;renderColorPicker();}
+
+async function saveClient(){
+  const nome=document.getElementById('m-nome').value.trim();
+  if(!nome){alert('Inserisci il nome del cliente.');return;}
+  const btn=document.querySelector('.btn-ok');
+  btn.disabled=true;btn.textContent='Salvataggio...';
+  const {data,error}=await sb.from('clienti').insert({nome,colore:selColor}).select();
+  btn.disabled=false;btn.textContent='Salva';
+  if(error){
+    alert('Errore: '+error.message+'\nCodice: '+error.code);
+    return;
+  }
+  closeModal();await loadClienti();toast('Cliente creato!');
+}
+
+async function delClient(id){
+  if(!confirm('Eliminare questo cliente e tutti i suoi video?'))return;
+  await sb.from('clienti').delete().eq('id',id);
+  await loadClienti();toast('Cliente eliminato');
+}
+
+async function openClient(id){
+  currentClient=clienti.find(c=>c.id===id);if(!currentClient)return;
+  document.getElementById('cv-name').textContent=currentClient.nome;
+  document.getElementById('home-view').style.display='none';
+  document.getElementById('client-view').classList.add('active');
+  filt='tutti';
+  document.querySelectorAll('.fbtn').forEach((b,i)=>b.classList.toggle('active',i===0));
+  goTab('aggiungi');
+  await loadVideos(id);
+}
+
+function goHome(){
+  document.getElementById('home-view').style.display='block';
+  document.getElementById('client-view').classList.remove('active');
+  currentClient=null;vids=[];loadClienti();
+}
+
+function goTab(t){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach((b,i)=>b.classList.toggle('active',['aggiungi','dashboard','analisi'][i]===t));
+  document.getElementById('t-'+t).classList.add('active');
+  if(t==='dashboard')renderDash();
+  if(t==='analisi')renderIns();
+}
+
+async function addVideo(){
+  if(!currentClient)return;
+  const t=document.getElementById('f-titolo').value.trim();
+  if(!t){alert('Inserisci il titolo.');return;}
+  const btn=document.getElementById('btn-add');
+  btn.disabled=true;btn.textContent='Salvataggio...';
+  const {error}=await sb.from('videos').insert({
+    cliente_id:currentClient.id,titolo:t,
+    piattaforma:document.getElementById('f-pf').value,
+    data:document.getElementById('f-data').value||null,
+    orario:document.getElementById('f-ora').value||null,
+    tema:document.getElementById('f-tema').value||null,
+    reach:parseInt(document.getElementById('f-reach').value)||0,
+    watch_pct:parseFloat(document.getElementById('f-watch').value)||0,
+    saves:parseInt(document.getElementById('f-saves').value)||0,
+    shares:parseInt(document.getElementById('f-shares').value)||0,
+    commenti:parseInt(document.getElementById('f-comm').value)||0,
+    follower:parseInt(document.getElementById('f-foll').value)||0
+  });
+  btn.disabled=false;btn.textContent='Aggiungi video';
+  if(error){toast('Errore nel salvataggio');return;}
+  ['titolo','data','ora','tema','reach','watch','saves','shares','comm','foll'].forEach(id=>{const el=document.getElementById('f-'+id);if(el)el.value='';});
+  await loadVideos(currentClient.id);
+  toast('Video aggiunto!');
+}
+
+function setF(f,btn){filt=f;document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderDash();}
+function gf(){return filt==='tutti'?vids:vids.filter(v=>v.piattaforma===filt);}
+function sc(v){let s=0;if(v.watch_pct>=60)s+=3;else if(v.watch_pct>=40)s+=1;if(v.shares>20)s+=3;else if(v.shares>5)s+=1;if(v.saves>50)s+=2;else if(v.saves>10)s+=1;if(v.reach>5000)s+=2;else if(v.reach>1000)s+=1;return s;}
+function avg(arr,k){if(!arr.length)return 0;return arr.reduce((s,v)=>s+(v[k]||0),0)/arr.length;}
+
+function renderDash(){
+  const fv=gf();
+  const ed=document.getElementById('empty-d');
+  if(!vids.length){
+    document.getElementById('mcards').innerHTML='';
+    document.getElementById('mcards2').innerHTML='';
+    document.getElementById('vlist').innerHTML='';
+    ed.style.display='block';destroyC();return;
+  }
+  ed.style.display='none';
+  const tr=fv.reduce((s,v)=>s+v.reach,0);
+  const aw=avg(fv,'watch_pct');
+  const tsh=fv.reduce((s,v)=>s+v.shares,0);
+  document.getElementById('mcards').innerHTML=`
+    <div class="mcard"><div class="ml">Video totali</div><div class="mv">${fv.length}</div></div>
+    <div class="mcard"><div class="ml">Reach totale</div><div class="mv">${tr.toLocaleString('it-IT')}</div></div>`;
+  document.getElementById('mcards2').innerHTML=`
+    <div class="mcard"><div class="ml">Watch% medio</div><div class="mv">${aw.toFixed(1)}%</div><div class="ms">${aw>=50?'Buono':'Da migliorare'}</div></div>
+    <div class="mcard"><div class="ml">Shares totali</div><div class="mv">${tsh.toLocaleString('it-IT')}</div></div>`;
+  const sorted=[...fv].sort((a,b)=>(a.data||'').localeCompare(b.data||''));
+  const labs=sorted.map(v=>v.titolo.length>10?v.titolo.slice(0,9)+'…':v.titolo);
+  destroyC();
+  const ac=currentClient?.colore||'#378ADD';
+  if(sorted.length){
+    chR=new Chart(document.getElementById('ch-reach'),{type:'bar',data:{labels:labs,datasets:[{label:'Reach',data:sorted.map(v=>v.reach),backgroundColor:ac,borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10},maxRotation:45}},y:{ticks:{font:{size:10}}}}}});
+    chW=new Chart(document.getElementById('ch-watch'),{type:'line',data:{labels:labs,datasets:[{label:'Watch%',data:sorted.map(v=>v.watch_pct),borderColor:ac,backgroundColor:ac+'18',tension:0.3,fill:true,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10},maxRotation:45}},y:{min:0,max:100,ticks:{font:{size:10},callback:v=>v+'%'}}}}});
+  }
+  document.getElementById('vlist').innerHTML=fv.map(v=>{
+    const s=sc(v);
+    const badge=s>=7?'<span class="score-pill sg">Ottimo</span>':s>=4?'<span class="score-pill sm">Buono</span>':'<span class="score-pill sb">Da migliorare</span>';
+    return `<div class="vcard">
+      <div class="vcard-top"><span class="vcard-title">${v.titolo}</span><button class="del-btn" onclick="delV(${v.id})">✕</button></div>
+      <div class="vmeta-row">
+        <span class="pbadge ${v.piattaforma}">${pn[v.piattaforma]}</span>
+        ${v.data?`<span class="vmeta">${v.data}</span>`:''}
+        ${v.orario?`<span class="vmeta">${v.orario}</span>`:''}
+        ${badge}
+      </div>
+      <div class="vcard-stats">
+        <div class="vstat"><div class="vsl">Reach</div><div class="vsv">${v.reach.toLocaleString('it-IT')}</div></div>
+        <div class="vstat"><div class="vsl">Watch%</div><div class="vsv">${parseFloat(v.watch_pct).toFixed(0)}%</div></div>
+        <div class="vstat"><div class="vsl">Saves</div><div class="vsv">${v.saves}</div></div>
+        <div class="vstat"><div class="vsl">Shares</div><div class="vsv">${v.shares}</div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function destroyC(){if(chR){chR.destroy();chR=null;}if(chW){chW.destroy();chW=null;}}
+
+async function delV(id){
+  if(!confirm('Eliminare questo video?'))return;
+  await sb.from('videos').delete().eq('id',id);
+  await loadVideos(currentClient.id);renderDash();toast('Video eliminato');
+}
+
+function renderIns(){
+  const c=document.getElementById('ins-list');
+  if(vids.length<2){c.innerHTML='<div class="empty">Aggiungi almeno 2 video per vedere i suggerimenti.</div>';return;}
+  const ins=[];
+  const bw=[...vids].sort((a,b)=>b.watch_pct-a.watch_pct)[0];
+  const bsh=[...vids].sort((a,b)=>b.shares-a.shares)[0];
+  const br=[...vids].sort((a,b)=>b.reach-a.reach)[0];
+  const aw=avg(vids,'watch_pct');
+  if(bw)ins.push({t:'Miglior Watch%',x:`"${bw.titolo}" ha il Watch% più alto (${parseFloat(bw.watch_pct).toFixed(0)}%). Studia l'hook e replicalo.`});
+  if(bsh)ins.push({t:'Video più condiviso',x:`"${bsh.titolo}" con ${bsh.shares} shares. Valuta di farne una serie.`});
+  if(br)ins.push({t:'Reach massima',x:`"${br.titolo}" ha raggiunto ${br.reach.toLocaleString('it-IT')} persone. Usa questo formato più spesso.`});
+  if(aw<40)ins.push({t:'Watch% basso in media',x:`Media ${aw.toFixed(0)}% — sotto il 50% ideale. Lavora sull'hook iniziale e taglia le intro lunghe.`});
+  const vco=vids.filter(v=>v.orario);
+  if(vco.length>=2){const best=[...vco].sort((a,b)=>sc(b)-sc(a))[0];if(best?.orario)ins.push({t:'Orario migliore',x:`I video più performanti sono stati pubblicati alle ${best.orario}. Usalo come riferimento.`});}
+  const pp={};vids.forEach(v=>{if(!pp[v.piattaforma])pp[v.piattaforma]=[];pp[v.piattaforma].push(v);});
+  const bp=Object.entries(pp).sort((a,b)=>avg(b[1],'reach')-avg(a[1],'reach'))[0];
+  if(bp)ins.push({t:'Piattaforma top',x:`${pn[bp[0]]} genera la reach media più alta (${Math.round(avg(bp[1],'reach')).toLocaleString('it-IT')}). Concentra lì la produzione principale.`});
+  c.innerHTML=ins.map(i=>`<div class="ins-card"><div class="ins-title">${i.t}</div><div class="ins-text">${i.x}</div></div>`).join('');
+}
+
+loadClienti();
+</script>
+</body>
+</html>
